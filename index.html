@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#173b2b" />
+  <title>Cornhole Scorekeeper</title>
+  <style>
+    :root {
+      --bg: #f6f1e7;
+      --card: #fffdf8;
+      --ink: #1e2a24;
+      --muted: #6c766f;
+      --green: #173b2b;
+      --gold: #d6a84b;
+      --red: #9a3f38;
+      --line: #ded6c9;
+      --shadow: 0 10px 30px rgba(30,42,36,.10);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: linear-gradient(180deg, #e8dfcf 0, var(--bg) 240px);
+      color: var(--ink);
+      min-height: 100vh;
+      padding: max(18px, env(safe-area-inset-top)) 16px max(28px, env(safe-area-inset-bottom));
+    }
+    .app { max-width: 680px; margin: 0 auto; }
+    h1 { margin: 4px 0 4px; font-size: 30px; letter-spacing: -.7px; }
+    .subtitle { margin: 0 0 18px; color: var(--muted); }
+    .card {
+      background: rgba(255,253,248,.96);
+      border: 1px solid rgba(222,214,201,.8);
+      border-radius: 22px;
+      box-shadow: var(--shadow);
+      padding: 18px;
+      margin-bottom: 14px;
+    }
+    .players {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 12px;
+      align-items: center;
+    }
+    .player { text-align: center; }
+    input[type="text"], input[type="number"] {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 16px;
+      text-align: center;
+    }
+    .score {
+      font-size: 64px;
+      line-height: 1;
+      font-weight: 800;
+      margin: 12px 0 4px;
+      letter-spacing: -3px;
+    }
+    .vs { color: var(--muted); font-weight: 700; }
+    .hammer {
+      display: inline-block;
+      margin-top: 7px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--green);
+      background: #e6efe9;
+      border-radius: 999px;
+      padding: 5px 8px;
+      visibility: hidden;
+    }
+    .hammer.show { visibility: visible; }
+    .round-title { text-align: center; font-weight: 800; margin-bottom: 12px; }
+    .round-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .round-player { text-align: center; }
+    .round-player label { display: block; color: var(--muted); font-size: 13px; margin-bottom: 7px; }
+    .stepper { display: grid; grid-template-columns: 48px 1fr 48px; gap: 7px; }
+    button {
+      border: 0;
+      border-radius: 14px;
+      padding: 13px 14px;
+      font-size: 16px;
+      font-weight: 750;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .stepper button { background: #ece7dd; color: var(--ink); font-size: 22px; padding: 8px; }
+    .primary { width: 100%; background: var(--green); color: white; margin-top: 14px; }
+    .secondary { background: #ece7dd; color: var(--ink); }
+    .danger { background: #f3e4e1; color: var(--red); }
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .status {
+      text-align: center;
+      font-weight: 750;
+      color: var(--green);
+      min-height: 24px;
+      margin-top: 10px;
+    }
+    .history-title { font-weight: 800; margin-bottom: 8px; }
+    .history { margin: 0; padding-left: 22px; color: var(--muted); }
+    .history li { margin: 8px 0; }
+    .settings {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      align-items: center;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .settings input { width: 76px; }
+    .winner {
+      border: 2px solid var(--gold);
+      background: #fff9e9;
+    }
+    .small { font-size: 12px; color: var(--muted); text-align: center; margin-top: 12px; }
+    @media (max-width: 480px) {
+      .score { font-size: 56px; }
+      .card { padding: 15px; border-radius: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <h1>🌽 Cornhole Scorekeeper</h1>
+    <p class="subtitle">Cancellation scoring, round history, undo, and automatic saving.</p>
+
+    <section class="card" id="scoreCard">
+      <div class="players">
+        <div class="player">
+          <input id="nameA" type="text" value="Michael" aria-label="Player one name" />
+          <div id="scoreA" class="score">0</div>
+          <div id="hammerA" class="hammer show">Throws first</div>
+        </div>
+        <div class="vs">VS</div>
+        <div class="player">
+          <input id="nameB" type="text" value="Ashley" aria-label="Player two name" />
+          <div id="scoreB" class="score">0</div>
+          <div id="hammerB" class="hammer">Throws first</div>
+        </div>
+      </div>
+      <div id="status" class="status">Round 1</div>
+    </section>
+
+    <section class="card">
+      <div class="round-title">Enter raw points for this round</div>
+      <div class="round-grid">
+        <div class="round-player">
+          <label id="roundLabelA">Michael</label>
+          <div class="stepper">
+            <button onclick="changeRound('A',-1)" aria-label="Decrease player one round points">−</button>
+            <input id="roundA" type="number" min="0" max="12" value="0" inputmode="numeric" />
+            <button onclick="changeRound('A',1)" aria-label="Increase player one round points">+</button>
+          </div>
+        </div>
+        <div class="round-player">
+          <label id="roundLabelB">Ashley</label>
+          <div class="stepper">
+            <button onclick="changeRound('B',-1)" aria-label="Decrease player two round points">−</button>
+            <input id="roundB" type="number" min="0" max="12" value="0" inputmode="numeric" />
+            <button onclick="changeRound('B',1)" aria-label="Increase player two round points">+</button>
+          </div>
+        </div>
+      </div>
+      <button class="primary" onclick="submitRound()">Score Round</button>
+      <div class="small">Example: 7–4 raw points adds 3 points to the round winner.</div>
+    </section>
+
+    <section class="card">
+      <div class="actions">
+        <button class="secondary" onclick="undoRound()">Undo Last Round</button>
+        <button class="danger" onclick="newGame()">New Game</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="settings">
+        <span>Winning score</span>
+        <input id="target" type="number" min="1" max="99" value="21" inputmode="numeric" />
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="history-title">Round history</div>
+      <ol id="history" class="history"><li>No rounds scored yet.</li></ol>
+    </section>
+  </main>
+
+<script>
+  const state = {
+    scoreA: 0,
+    scoreB: 0,
+    first: 'A',
+    rounds: [],
+    winner: null
+  };
+
+  const el = id => document.getElementById(id);
+
+  function clamp(value, min, max) {
+    return Math.min(max, Math.max(min, Number(value) || 0));
+  }
+
+  function names() {
+    return {
+      A: el('nameA').value.trim() || 'Player 1',
+      B: el('nameB').value.trim() || 'Player 2'
+    };
+  }
+
+  function save() {
+    localStorage.setItem('cornholeScorekeeper', JSON.stringify({
+      ...state,
+      nameA: el('nameA').value,
+      nameB: el('nameB').value,
+      target: el('target').value
+    }));
+  }
+
+  function load() {
+    try {
+      const saved = JSON.parse(localStorage.getItem('cornholeScorekeeper'));
+      if (!saved) return;
+      state.scoreA = saved.scoreA || 0;
+      state.scoreB = saved.scoreB || 0;
+      state.first = saved.first || 'A';
+      state.rounds = saved.rounds || [];
+      state.winner = saved.winner || null;
+      el('nameA').value = saved.nameA || 'Michael';
+      el('nameB').value = saved.nameB || 'Ashley';
+      el('target').value = saved.target || 21;
+    } catch (_) {}
+  }
+
+  function changeRound(player, delta) {
+    const input = el('round' + player);
+    input.value = clamp(Number(input.value) + delta, 0, 12);
+  }
+
+  function submitRound() {
+    if (state.winner) return;
+    const rawA = clamp(el('roundA').value, 0, 12);
+    const rawB = clamp(el('roundB').value, 0, 12);
+    const net = rawA - rawB;
+    const before = {
+      scoreA: state.scoreA,
+      scoreB: state.scoreB,
+      first: state.first,
+      winner: state.winner
+    };
+
+    if (net > 0) state.scoreA += net;
+    if (net < 0) state.scoreB += Math.abs(net);
+
+    const n = names();
+    const winnerThisRound = net > 0 ? 'A' : net < 0 ? 'B' : null;
+    if (winnerThisRound) state.first = winnerThisRound;
+
+    const target = clamp(el('target').value, 1, 99);
+    if (state.scoreA >= target) state.winner = 'A';
+    if (state.scoreB >= target) state.winner = 'B';
+
+    state.rounds.push({
+      rawA, rawB, net, before,
+      text: net === 0
+        ? `${n.A} ${rawA} – ${n.B} ${rawB}: wash`
+        : `${n.A} ${rawA} – ${n.B} ${rawB}: ${winnerThisRound === 'A' ? n.A : n.B} +${Math.abs(net)}`
+    });
+
+    el('roundA').value = 0;
+    el('roundB').value = 0;
+    render();
+    save();
+  }
+
+  function undoRound() {
+    const last = state.rounds.pop();
+    if (!last) return;
+    state.scoreA = last.before.scoreA;
+    state.scoreB = last.before.scoreB;
+    state.first = last.before.first;
+    state.winner = last.before.winner;
+    render();
+    save();
+  }
+
+  function newGame() {
+    state.scoreA = 0;
+    state.scoreB = 0;
+    state.first = 'A';
+    state.rounds = [];
+    state.winner = null;
+    el('roundA').value = 0;
+    el('roundB').value = 0;
+    render();
+    save();
+  }
+
+  function render() {
+    const n = names();
+    el('scoreA').textContent = state.scoreA;
+    el('scoreB').textContent = state.scoreB;
+    el('roundLabelA').textContent = n.A;
+    el('roundLabelB').textContent = n.B;
+    el('hammerA').classList.toggle('show', state.first === 'A');
+    el('hammerB').classList.toggle('show', state.first === 'B');
+
+    const card = el('scoreCard');
+    card.classList.toggle('winner', Boolean(state.winner));
+
+    if (state.winner) {
+      el('status').textContent = `🏆 ${n[state.winner]} wins ${state.scoreA}–${state.scoreB}!`;
+    } else {
+      el('status').textContent = `Round ${state.rounds.length + 1}`;
+    }
+
+    const history = el('history');
+    history.innerHTML = '';
+    if (!state.rounds.length) {
+      const li = document.createElement('li');
+      li.textContent = 'No rounds scored yet.';
+      history.appendChild(li);
+    } else {
+      [...state.rounds].reverse().forEach((r, i) => {
+        const li = document.createElement('li');
+        li.textContent = `Round ${state.rounds.length - i}: ${r.text}`;
+        history.appendChild(li);
+      });
+    }
+  }
+
+  ['nameA','nameB','target'].forEach(id => {
+    el(id).addEventListener('input', () => { render(); save(); });
+  });
+
+  ['roundA','roundB'].forEach(id => {
+    el(id).addEventListener('input', e => {
+      e.target.value = clamp(e.target.value, 0, 12);
+    });
+  });
+
+  load();
+  render();
+</script>
+</body>
+</html>
